@@ -31,17 +31,35 @@ jobs:
       - name: Install dependencies
         run: npm install @semantic-release/changelog @semantic-release/git @semantic-release/changelog @semantic-release/commit-analyzer @semantic-release/exec @semantic-release/git semantic-release/release-notes-generator
 
+      - name: Get the current latest tag before release
+        id: before_release
+        run: |
+          BEFORE_TAG=$(git describe --tags $(git rev-list --tags --max-count=1) 2>/dev/null || echo "none")
+          echo "Before tag: ${BEFORE_TAG}"
+          echo "before_tag=${BEFORE_TAG}" >> ${GITHUB_OUTPUT}
+
       - name: Release
-        run: npx semantic-release
+        id: release
+        run: |
+          npx semantic-release
+          echo "release_created=true" >> ${GITHUB_OUTPUT}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Get the last tag via git and store in var
         id: step1
         run: |
-          APP_VERSION=$(git describe --tags $(git rev-list --tags --max-count=1) 2>/dev/null || echo "")
-          echo "${APP_VERSION}"
-          echo "app_version=${APP_VERSION}" >> ${GITHUB_OUTPUT}
+          AFTER_TAG=$(git describe --tags $(git rev-list --tags --max-count=1) 2>/dev/null || echo "none")
+          echo "After tag: ${AFTER_TAG}"
+          echo "after_tag=${AFTER_TAG}" >> ${GITHUB_OUTPUT}
+          
+          if [ "${{ steps.before_release.outputs.before_tag }}" != "${AFTER_TAG}" ]; then
+            echo "New release created: ${AFTER_TAG}"
+            echo "app_version=${AFTER_TAG}" >> ${GITHUB_OUTPUT}
+          else
+            echo "No new release created"
+            echo "app_version=" >> ${GITHUB_OUTPUT}
+          fi
 
   docker-hub:
     needs: release
